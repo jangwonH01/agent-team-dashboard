@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agent Team Dashboard</title>
+  <style>
+    body{margin:0;background:#0f1320;color:#e8ecf7;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif}
+    .wrap{max-width:1100px;margin:20px auto;padding:0 14px}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+    .card{background:#171d2f;border:1px solid #2e3857;border-radius:12px;padding:12px;margin-top:12px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+    .name{font-weight:700;margin-bottom:6px}
+    .muted{color:#a5b1d1;font-size:13px}
+    button{padding:9px 12px;border:1px solid #425285;background:#2a3e79;color:#fff;border-radius:8px;cursor:pointer}
+    pre{white-space:pre-wrap;font-size:12px;color:#b7c1df}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <h1>에이전트 운영 대시보드</h1>
+      <div>
+        <button id="refresh">새로고침</button>
+        <span id="time" class="muted"></span>
+      </div>
+    </div>
+
+    <section class="card">
+      <h2>담당 에이전트</h2>
+      <div id="agents" class="grid"></div>
+    </section>
+
+    <section class="card">
+      <h2>자동 브리핑/작업 스케줄</h2>
+      <div id="cron"></div>
+    </section>
+
+    <section class="card">
+      <h2>Gateway 상태 요약</h2>
+      <pre id="status"></pre>
+    </section>
+  </div>
+
+  <script>
+    async function load() {
+      const r = await fetch('/api/dashboard')
+      const j = await r.json()
+      document.getElementById('time').textContent = '업데이트: ' + new Date(j.generatedAt).toLocaleString('ko-KR')
+
+      const agentsEl = document.getElementById('agents')
+      if (j.agents.ok) {
+        agentsEl.innerHTML = j.agents.data.map(a => `
+          <div class="card">
+            <div class="name">${a.id}</div>
+            <div class="muted">모델: ${a.model || '-'}</div>
+            <div class="muted">워크스페이스: ${a.workspace || '-'}</div>
+          </div>
+        `).join('')
+      } else {
+        agentsEl.innerHTML = `<div class="muted">조회 실패: ${j.agents.error}</div>`
+      }
+
+      const cronEl = document.getElementById('cron')
+      if (j.cron.ok) {
+        const jobs = j.cron.data.jobs || []
+        cronEl.innerHTML = jobs.length ? jobs.map(c => `<div class="muted">• ${c.name} (${c.schedule?.expr || '-'})</div>`).join('') : '<div class="muted">등록된 스케줄 없음</div>'
+      } else {
+        cronEl.innerHTML = `<div class="muted">조회 실패: ${j.cron.error}</div>`
+      }
+
+      document.getElementById('status').textContent = j.statusText
+    }
+
+    document.getElementById('refresh').addEventListener('click', load)
+    load()
+    setInterval(load, 30000)
+  </script>
+</body>
+</html>
